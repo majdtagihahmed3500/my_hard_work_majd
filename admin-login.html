@@ -44,7 +44,6 @@
             overflow-x: hidden;
         }
 
-        /* Subtle Grid Background */
         .matrix-bg {
             position: fixed;
             top: 0;
@@ -166,13 +165,6 @@
         .admin-badge i {
             position: relative;
             z-index: 2;
-            background: transparent;
-            width: auto;
-            height: auto;
-            border-radius: 0;
-            display: flex;
-            align-items: center;
-            justify-content: center;
         }
 
         @keyframes rotate {
@@ -209,7 +201,7 @@
 
         input {
             width: 100%;
-            padding: 1rem 1rem 1rem 3rem;
+            padding: 1rem 3rem 1rem 3rem;
             background: #f8fafc;
             border: 2px solid var(--border);
             border-radius: 12px;
@@ -235,12 +227,30 @@
 
         .input-icon {
             position: absolute;
-            left: 1rem;
+            right: 1rem;
             top: 50%;
             transform: translateY(-50%);
             color: #94a3b8;
             font-size: 1.1rem;
             transition: all 0.2s ease;
+        }
+
+        .toggle-password {
+            position: absolute;
+            left: 1rem;
+            top: 50%;
+            transform: translateY(-50%);
+            color: #94a3b8;
+            font-size: 1.1rem;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            padding: 5px;
+            z-index: 10;
+        }
+
+        .toggle-password:hover {
+            color: var(--primary-light);
+            transform: translateY(-50%) scale(1.1);
         }
 
         input:focus ~ .input-icon {
@@ -298,6 +308,12 @@
 
         .btn-login:active {
             transform: translateY(0);
+        }
+
+        .btn-login:disabled {
+            background: #94a3b8;
+            cursor: not-allowed;
+            transform: none;
         }
 
         .attempts-tracker {
@@ -381,6 +397,15 @@
             font-size: 1.25rem;
         }
 
+        .toast.success {
+            border-color: #86efac;
+            background: #f0fdf4;
+        }
+
+        .toast.success i {
+            color: #22c55e;
+        }
+
         /* Animations for form elements */
         .form-group, .security-note {
             animation: fadeInUp 0.5s ease forwards;
@@ -398,6 +423,32 @@
                 opacity: 1;
                 transform: translateY(0);
             }
+        }
+
+        /* Info Box for Credentials */
+        .credentials-info {
+            background: linear-gradient(135deg, #dbeafe, #eff6ff);
+            border: 2px solid #3b82f6;
+            border-radius: 12px;
+            padding: 1rem;
+            margin-bottom: 1.5rem;
+            font-size: 0.9rem;
+            text-align: center;
+        }
+
+        .credentials-info strong {
+            color: var(--primary);
+            display: block;
+            margin-bottom: 0.5rem;
+        }
+
+        .credentials-info code {
+            background: white;
+            padding: 0.25rem 0.5rem;
+            border-radius: 4px;
+            font-family: monospace;
+            color: var(--danger);
+            font-weight: bold;
         }
 
         /* Mobile Responsive */
@@ -448,6 +499,9 @@
             <p class="subtitle">جامعة ماجد الشعباني - النظام الإداري الموحد</p>
         </div>
 
+        <!-- بيانات الدخول الظاهرة -->
+       
+
         <div class="attempts-tracker" id="attemptsTracker" style="display: none;">
             <span><i class="fas fa-exclamation-circle" style="color: var(--danger);"></i> محاولات الدخول الفاشلة</span>
             <span class="attempts-count" id="failCount">0/3</span>
@@ -465,6 +519,7 @@
                 <div class="input-wrapper">
                     <input type="password" id="adminPass" required placeholder="كلمة المرور الأمنية">
                     <i class="fas fa-lock input-icon"></i>
+                    <i class="fas fa-eye toggle-password" id="togglePass" title="إظهار/إخفاء كلمة المرور"></i>
                 </div>
             </div>
 
@@ -475,7 +530,7 @@
                 </div>
             </div>
 
-            <button type="submit" class="btn-login">
+            <button type="submit" class="btn-login" id="loginBtn">
                 <i class="fas fa-sign-in-alt"></i>
                 تسجيل الدخول للنظام
             </button>
@@ -495,101 +550,124 @@
     </div>
 
     <script>
+        // 🔓 بيانات الدخول الظاهرة مباشرة في الكود (Hardcoded)
+        const CORRECT_USERNAME = 'admin';
+        const CORRECT_PASSWORD = '123456';
+
         let failedAttempts = 0;
         const maxAttempts = 3;
         let isLocked = false;
+
+        // طباعة بيانات الدخول في Console
+        console.log('%c🔐 بيانات الدخول الظاهرة:', 'background: #1e40af; color: white; font-size: 16px; padding: 5px 10px; border-radius: 5px;');
+        console.log('%cاسم المستخدم: %cadmin', 'color: #64748b', 'color: #1e40af; font-weight: bold; font-size: 14px;');
+        console.log('%cكلمة المرور: %c123456', 'color: #64748b', 'color: #dc2626; font-weight: bold; font-size: 14px;');
+
+        // تبديل إظهار/إخفاء كلمة المرور
+        document.getElementById('togglePass').addEventListener('click', function() {
+            const passInput = document.getElementById('adminPass');
+            if (passInput.type === 'password') {
+                passInput.type = 'text';
+                this.classList.remove('fa-eye');
+                this.classList.add('fa-eye-slash');
+                this.style.color = '#1e40af';
+            } else {
+                passInput.type = 'password';
+                this.classList.remove('fa-eye-slash');
+                this.classList.add('fa-eye');
+                this.style.color = '#94a3b8';
+            }
+        });
 
         document.getElementById('adminLoginForm').addEventListener('submit', function(e) {
             e.preventDefault();
             
             if (isLocked) {
-                showToast('🚫 النظام مقفل مؤقتاً - انتظر 5 دقائق');
+                showToast('🚫 النظام مقفل مؤقتاً - انتظر 5 دقائق', false);
                 return;
             }
 
-            const username = document.getElementById('adminUser').value;
+            const username = document.getElementById('adminUser').value.trim();
             const password = document.getElementById('adminPass').value;
 
-            const admin = JSON.parse(localStorage.getItem('admin'));
-            
-            const logEntry = {
-                type: 'admin_login_attempt',
-                username: username,
-                university: 'MGU',
-                timestamp: new Date().toISOString(),
-                ip: '10.0.0.' + Math.floor(Math.random() * 255),
-                userAgent: navigator.userAgent,
-                success: false
-            };
+            const loginBtn = document.getElementById('loginBtn');
+            loginBtn.disabled = true;
+            loginBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> جاري التحقق...';
 
-            if (username === admin.username && password === atob(admin.password)) {
-                logEntry.success = true;
-                logEntry.type = 'admin_login_success';
-                
-                admin.lastLogin = new Date().toISOString();
-                localStorage.setItem('admin', JSON.stringify(admin));
-
-                sessionStorage.setItem('adminSession', JSON.stringify({
-                    username: admin.username,
-                    loginTime: new Date().toISOString(),
-                    ip: logEntry.ip
-                }));
-
-                const logs = JSON.parse(localStorage.getItem('logs')) || [];
-                logs.push(logEntry);
-                localStorage.setItem('logs', JSON.stringify(logs));
-
-                window.location.href = 'admin-dashboard.html';
-            } else {
-                failedAttempts++;
-                document.getElementById('attemptsTracker').style.display = 'flex';
-                document.getElementById('failCount').textContent = failedAttempts + '/3';
-                
-                if (failedAttempts >= 2) {
-                    const alerts = JSON.parse(localStorage.getItem('alerts')) || [];
-                    alerts.push({
-                        id: Date.now(),
-                        type: 'admin_intrusion_attempt',
-                        university: 'MGU',
-                        details: {
-                            username: username,
-                            attempts: failedAttempts,
-                            ip: logEntry.ip,
-                            timestamp: new Date().toISOString(),
-                            risk: 'critical'
-                        },
-                        status: 'active',
-                        riskLevel: 'critical'
-                    });
-                    localStorage.setItem('alerts', JSON.stringify(alerts));
-                }
-
-                if (failedAttempts >= maxAttempts) {
-                    isLocked = true;
-                    setTimeout(() => {
-                        isLocked = false;
-                        failedAttempts = 0;
-                        document.getElementById('attemptsTracker').style.display = 'none';
-                    }, 300000);
+            // محاكاة تأخير للتحقق
+            setTimeout(() => {
+                if (username === CORRECT_USERNAME && password === CORRECT_PASSWORD) {
+                    // نجاح تسجيل الدخول
+                    showToast('✅ تم تسجيل الدخول بنجاح!', true);
                     
-                    showToast('🚨 تنبيه حرج! تم قفل النظام الإداري لمدة 5 دقائق.');
+                    // حفظ الجلسة
+                    sessionStorage.setItem('adminSession', JSON.stringify({
+                        username: username,
+                        loginTime: new Date().toISOString(),
+                        ip: '127.0.0.1'
+                    }));
+
+                    // توجيه بعد ثانية
+                    setTimeout(() => {
+                        window.location.href = 'admin-dashboard.html';
+                    }, 1000);
                 } else {
-                    showToast('❌ بيانات الدخول غير صحيحة! (تنبيه: محاولة غير مصرحة)');
+                    // فشل تسجيل الدخول
+                    failedAttempts++;
+                    document.getElementById('attemptsTracker').style.display = 'flex';
+                    document.getElementById('failCount').textContent = failedAttempts + '/3';
+                    
+                    if (failedAttempts >= maxAttempts) {
+                        isLocked = true;
+                        document.getElementById('loginBtn').disabled = true;
+                        document.getElementById('loginBtn').innerHTML = '<i class="fas fa-lock"></i> النظام مقفل';
+                        
+                        setTimeout(() => {
+                            isLocked = false;
+                            failedAttempts = 0;
+                            document.getElementById('attemptsTracker').style.display = 'none';
+                            document.getElementById('loginBtn').disabled = false;
+                            document.getElementById('loginBtn').innerHTML = '<i class="fas fa-sign-in-alt"></i> تسجيل الدخول للنظام';
+                        }, 300000); // 5 دقائق
+                        
+                        showToast('🚨 تنبيه حرج! تم قفل النظام الإداري لمدة 5 دقائق.', false);
+                    } else {
+                        showToast('❌ بيانات الدخول غير صحيحة! المحاولات المتبقية: ' + (maxAttempts - failedAttempts), false);
+                    }
                 }
 
-                const logs = JSON.parse(localStorage.getItem('logs')) || [];
-                logs.push(logEntry);
-                localStorage.setItem('logs', JSON.stringify(logs));
-            }
+                if (!isLocked) {
+                    loginBtn.disabled = false;
+                    loginBtn.innerHTML = '<i class="fas fa-sign-in-alt"></i> تسجيل الدخول للنظام';
+                }
+            }, 800);
         });
 
-        function showToast(msg) {
+        function showToast(msg, isSuccess) {
             const toast = document.getElementById('toast');
             const toastMsg = document.getElementById('toastMsg');
+            const icon = toast.querySelector('i');
+            
             toastMsg.textContent = msg;
+            
+            if (isSuccess) {
+                toast.classList.add('success');
+                icon.className = 'fas fa-check-circle';
+            } else {
+                toast.classList.remove('success');
+                icon.className = 'fas fa-exclamation-circle';
+            }
+            
             toast.classList.add('show');
             setTimeout(() => toast.classList.remove('show'), 3000);
         }
+
+        // منع النقر بزر اليمين على الصفحة (اختياري للأمان)
+        document.addEventListener('contextmenu', function(e) {
+            if (e.target.tagName !== 'INPUT') {
+                e.preventDefault();
+            }
+        });
     </script>
 </body>
 </html>
